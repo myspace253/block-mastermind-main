@@ -20,14 +20,52 @@ export default async function (env: ConfigEnv): Promise<UserConfig> {
   const config = await lovableConfig(env);
 
   if (Array.isArray(config.plugins)) {
-    config.plugins = config.plugins.filter(
-      (plugin) => plugin?.name !== "vite-tsconfig-paths"
-    );
+    config.plugins = config.plugins.filter((plugin) => {
+      if (!plugin || Array.isArray(plugin)) {
+        return true;
+      }
+
+      return (plugin as { name?: string }).name !== "vite-tsconfig-paths";
+    });
   }
 
   config.resolve = {
     ...config.resolve,
     tsconfigPaths: true,
+  };
+
+  config.build = {
+    ...config.build,
+    chunkSizeWarningLimit: 1200,
+    rollupOptions: {
+      ...config.rollupOptions,
+      output: {
+        ...config.rollupOptions?.output,
+        manualChunks(id) {
+          if (!id || !id.includes('node_modules')) {
+            return undefined;
+          }
+
+          if (id.includes('react-dom') || id.includes('react/')) {
+            return 'react-vendor';
+          }
+
+          if (id.includes('@tanstack') || id.includes('@supabase')) {
+            return 'framework-vendor';
+          }
+
+          if (id.includes('recharts') || id.includes('date-fns')) {
+            return 'charts-vendor';
+          }
+
+          if (id.includes('@radix-ui') || id.includes('lucide-react') || id.includes('cmdk')) {
+            return 'ui-vendor';
+          }
+
+          return 'vendor';
+        },
+      },
+    },
   };
 
   return config;
